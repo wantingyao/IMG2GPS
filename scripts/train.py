@@ -84,7 +84,7 @@ def load_checkpoint(model, optimizer=None, scheduler=None, ckpt_path=None, devic
 
 
 if "__main__" == __name__:
-    login(token="***REMOVED***", add_to_git_credential=True)
+    login(token="", add_to_git_credential=True)
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", "-e", type=int, default=15)
@@ -277,14 +277,6 @@ if "__main__" == __name__:
 
         if val_rmse < min_val_rmse:
             min_val_rmse = val_rmse
-            # Save the best model
-            # torch.save({
-            #     'epoch': epoch,
-            #     'model_state_dict': model.state_dict(),
-            #     'optimizer_state_dict': optimizer.state_dict(),
-            #     'scheduler_state_dict': scheduler.state_dict(),
-            #     'map_location': device
-            # }, cfg.save_path)
             torch.save(model.state_dict(), cfg.save_path)
             print(f"Best model saved with Validation RMSE: {min_val_rmse:.2f} meters")
 

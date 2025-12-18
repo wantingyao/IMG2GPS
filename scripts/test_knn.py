@@ -127,7 +127,7 @@ def extract_embeddings(model, dataloader, device):
 
 
 if "__main__" == __name__:
-    login(token="***REMOVED***", add_to_git_credential=True)
+    login(token="", add_to_git_credential=True)
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", "-m", type=str, default="knn")

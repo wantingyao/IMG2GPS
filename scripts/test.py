@@ -81,7 +81,7 @@ def load_checkpoint(model, optimizer=None, scheduler=None, ckpt_path=None, devic
     
 
 if "__main__" == __name__:
-    login(token="***REMOVED***", add_to_git_credential=True)
+    login(token="", add_to_git_credential=True)
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", "-m", type=str, default="kNN")
