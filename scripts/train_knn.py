@@ -151,7 +151,6 @@ def extract_all_embeddings(model, dataloader, val_dataloader, device):
     return all_feats, all_coords
 
 if "__main__" == __name__:
-    login(token="", add_to_git_credential=True)
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", "-e", type=int, default=15)

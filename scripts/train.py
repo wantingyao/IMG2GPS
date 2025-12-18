@@ -84,7 +84,6 @@ def load_checkpoint(model, optimizer=None, scheduler=None, ckpt_path=None, devic
 
 
 if "__main__" == __name__:
-    login(token="", add_to_git_credential=True)
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", "-e", type=int, default=15)
