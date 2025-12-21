@@ -145,13 +145,14 @@ if "__main__" == __name__:
     parser.add_argument("--epochs", "-e", type=int, default=15)
     parser.add_argument("--model", "-m", type=str, default="knn_eff")
     parser.add_argument("--exp", "-r", type=str, default="debug")
+    parser.add_argument("--data", "-d", type=str, default="rwxyzgao/IMG2GPS_ALL")
 
     args = parser.parse_args()
 
     config={"learning_rate": 0.001, 
             "epochs": args.epochs, 
             "batch_size": 200,
-            "data_path": "rwxyzgao/IMG2GPS_ALL",
+            "data_path": args.data,
             "load_path": None,
             "save_path": f"../checkpoints/{args.exp}.pth",
             "note": f"entire model fine tune",}

@@ -9,13 +9,20 @@ Predicting GPS coordinates from images is useful in GPS-denied scenarios such as
 
 Both approaches achieve comparable performance. The retrieval-based method adopts a two-stage training strategy that incorporates contrastive loss for representation learning, explicitly aligning the learned feature space with geographic distance. This design improves interpretability by allowing predictions to be explained through retrieved reference images.
 
-- **Regression-based method overview**
+------
 
-![](assets/EfficientNet.png)
+### Methods Introduction
 
-### **Retrieval-based method overview**
+- ##### Regression-based method overview
 
-<img src="assets/knn_feature_shapping.png"  /><img src="assets/knn_retrieval.png"  />
+<img src="assets/EfficientNet.png" style="zoom:12%;" />
+
+- ##### Retrieval-based method overview
+
+
+<img src="assets/knn_feature_shapping.png" style="zoom:12%;" /><img src="assets/knn_retrieval.png" style="zoom:12%;" />
+
+----
 
 ### Installation
 
@@ -91,10 +98,21 @@ Or use the provided local evaluator from the course staff:
 
 ```
 python eval_project_a.py \
-  --model <path_to_model.py> \        # e.g., ../model_knn_eff.py
-  --preprocess ../preprocess.py \
-  --weights <path_to_checkpoint> \    # e.g., ../../checkpoints/model.pt
-  --csv reference/metadata.csv \
-  --batch-size 32
+    --model <path_to_model.py> \        # e.g., ../model_knn_eff.py
+    --preprocess <path_to_preprocess.py> \
+    --weights <path_to_checkpoint> \    # e.g., ../../checkpoints/model.pth
+    --csv <path_to_metadata.csv> \
+    --batch-size 32
+```
+
+e.g.
+
+```
+python eval_project_a.py \
+    --model model_knn_eff.py \
+    --preprocess preprocess.py \
+    --weights ../checkpoints/knn_eff.pth \
+    --csv eval_ref/reference/metadata.csv \
+    --batch-size 32
 ```
 
