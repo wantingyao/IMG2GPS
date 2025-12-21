@@ -64,19 +64,19 @@ We collected a dataset containing approximately 3,200 GPS-tagged images across a
 1. Train the regression-based method using [EfficientNet](https://arxiv.org/abs/1905.11946) as the backbone:
 
    ```
-   python train.py -m efficientnet -r <model_name> -d <path_to_training_dataset>
+   python scripts/train.py -m efficientnet -r <model_name> -d <path_to_training_dataset>
    ```
 
 2. Incorporate features extracted from a zero-shot [DINO](https://arxiv.org/abs/2104.14294) Vision Transformer into the pre-trained model weights:
 
    ```
-   python encode_vit_feats.py -m knn_vit -r <model_name> -d <path_to_training_dataset>
+   python scripts/encode_vit_feats.py -m knn_vit -r <model_name> -d <path_to_training_dataset>
    ```
 
 3. Train the retrieval-based method with feature shaping as the feature extraction module:
 
    ```
-   python train_knn.py -m knn_eff -r <model_name> -d <path_to_training_dataset>
+   python scripts/train_knn.py -m knn_eff -r <model_name> -d <path_to_training_dataset>
    ```
 
 **Note:** For submission purposes, we encode the visual feature embeddings directly into the model weights. Therefore, please make sure to update the dataset- and feature-embedding–related parameters in `model.py` and `model_knn_eff.py` or `model_knn_vit.py` accordingly:
@@ -91,16 +91,16 @@ D = 256  # Dimension of the feature embeddings
 We provide two ways to evaluate the trained model. You can either run:
 
 ```
-python test.py -m <model_type> -r <model_name> -d <path_to_testing_dataset>
+python scripts/test.py -m <model_type> -r <model_name> -d <path_to_testing_dataset>
 ```
 
 Or use the provided local evaluator from the course staff:
 
 ```
 python eval_project_a.py \
-    --model <path_to_model.py> \        # e.g., ../model_knn_eff.py
+    --model <path_to_model.py> \        # e.g., scripts/model_knn_eff.py
     --preprocess <path_to_preprocess.py> \
-    --weights <path_to_checkpoint> \    # e.g., ../../checkpoints/model.pth
+    --weights <path_to_checkpoint> \    # e.g., checkpoints/model.pth
     --csv <path_to_metadata.csv> \
     --batch-size 32
 ```
@@ -109,10 +109,10 @@ e.g.
 
 ```
 python eval_project_a.py \
-    --model model_knn_eff.py \
-    --preprocess preprocess.py \
-    --weights ../checkpoints/knn_eff.pth \
-    --csv eval_ref/reference/metadata.csv \
+    --model scripts/model_knn_eff.py \
+    --preprocess scripts/preprocess.py \
+    --weights checkpoints/knn_eff.pth \
+    --csv scripts/eval_ref/reference/metadata.csv \
     --batch-size 32
 ```
 

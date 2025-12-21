@@ -73,7 +73,7 @@ if "__main__" == __name__:
             "epochs": args.epochs, 
             "batch_size": 64,
             "data_path": args.data,
-            "save_path": f"../checkpoints/{args.exp}.pth",
+            "save_path": f"checkpoints/{args.exp}.pth",
             "note": f"debug",}
 
     os.environ["WANDB_DIR"] = "/tmp"

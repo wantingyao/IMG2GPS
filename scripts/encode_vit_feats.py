@@ -118,7 +118,7 @@ if "__main__" == __name__:
             "batch_size": 32,
             "data_path": args.data,
             "load_path": None,
-            "save_path": f"../checkpoints/{args.exp}.pth",
+            "save_path": f"checkpoints/{args.exp}.pth",
             "note": f"debug",}
     
     cfg = OmegaConf.create(config)

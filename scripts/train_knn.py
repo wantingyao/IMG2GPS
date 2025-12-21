@@ -154,7 +154,7 @@ if "__main__" == __name__:
             "batch_size": 200,
             "data_path": args.data,
             "load_path": None,
-            "save_path": f"../checkpoints/{args.exp}.pth",
+            "save_path": f"checkpoints/{args.exp}.pth",
             "note": f"entire model fine tune",}
 
     os.environ["WANDB_DIR"] = "/tmp"

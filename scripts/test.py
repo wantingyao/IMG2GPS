@@ -80,7 +80,7 @@ if "__main__" == __name__:
 
     config={"batch_size": 64,
             "data_path": args.data,
-            "load_path": f"../checkpoints/{args.exp}.pth",
+            "load_path": f"checkpoints/{args.exp}.pth",
             "note": f"debug",}
 
     os.environ["WANDB_DIR"] = "/tmp"
