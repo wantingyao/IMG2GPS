@@ -1,15 +1,6 @@
 import numpy as np
 import torch
-import torch.nn as nn
-import torchvision.models as models
-import torchvision.transforms as transforms
-import torch.optim as optim
-from torch.utils.data import DataLoader, Dataset
-from transformers import AutoImageProcessor, AutoModelForImageClassification
-from huggingface_hub import login, PyTorchModelHubMixin
-from geopy.distance import geodesic
-from torch.optim.lr_scheduler import StepLR
-from PIL import Image
+from torch.utils.data import Dataset
 import pandas as pd
 
 class GPSImageDataset_Local(Dataset):

@@ -1,30 +1,20 @@
 import os
 import numpy as np
-
-from datasets import load_dataset
-
-import utils
+import random
 import torch
 import torch.nn as nn
-import torchvision.models as models
 import torchvision.transforms as transforms
-import torch.optim as optim
-from torch.utils.data import DataLoader, Dataset
-from transformers import AutoImageProcessor, AutoModelForImageClassification
+from torch.utils.data import DataLoader
 from huggingface_hub import login, PyTorchModelHubMixin
 from geopy.distance import geodesic
 from torch.optim.lr_scheduler import StepLR, CosineAnnealingLR, ReduceLROnPlateau
-from PIL import Image
-import timm
-
+from datasets import load_dataset
 import wandb
 from omegaconf import OmegaConf
 import argparse
 
-from model import CustomResNetModel, CustomEfficientNetModel, ViT
-from dataset import GPSImageDataset, GPSImageDataset_Local
-
-import random
+from model import ResNet, EfficientNet
+from dataset import GPSImageDataset
 
 seed = 42
 torch.manual_seed(seed)
@@ -41,12 +31,12 @@ def worker_init_fn(worker_id):
     random.seed(worker_seed)
     torch.manual_seed(worker_seed)
 
-
+# data augmentation
 transform = transforms.Compose([
-    transforms.RandomResizedCrop(224),  # Random crop and resize to 224x224
-    transforms.RandomHorizontalFlip(),  # Random horizontal flip
-    transforms.RandomRotation(degrees=15),  # Random rotation between -15 and 15 degrees
-    transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),  # Random color jitter
+    transforms.RandomResizedCrop(224),
+    transforms.RandomHorizontalFlip(),
+    transforms.RandomRotation(degrees=15),
+    transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406],
                          std=[0.229, 0.224, 0.225])
@@ -63,27 +53,13 @@ inference_transform = transforms.Compose([
 def denormalize(tensor, mean, std):
     mean = np.array(mean)
     std = np.array(std)
-    tensor = tensor.numpy().transpose((1, 2, 0))  # Convert from C x H x W to H x W x C
-    tensor = std * tensor + mean  # Denormalize
-    tensor = np.clip(tensor, 0, 1)  # Clip to keep pixel values between 0 and 1
+    tensor = tensor.numpy().transpose((1, 2, 0))
+    tensor = std * tensor + mean
+    tensor = np.clip(tensor, 0, 1)
     return tensor
 
-
-def load_checkpoint(model, optimizer=None, scheduler=None, ckpt_path=None, device=None, test_only=False):
-    checkpoint = torch.load(ckpt_path, map_location=device)
-    model.load_state_dict(checkpoint['model_state_dict'])
-    if not test_only:
-        optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
-        scheduler.load_state_dict(checkpoint['scheduler_state_dict'])
-        start_epoch = checkpoint.get('epoch', 0) + 1
-        print(f"Resume training from {ckpt_path} (epoch {start_epoch-1})")
-        return model, optimizer, scheduler, start_epoch
-    else:
-        print(f"Load model for testing from {ckpt_path}")
-        return model
-
-
 if "__main__" == __name__:
+    login()
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", "-e", type=int, default=15)
@@ -95,10 +71,9 @@ if "__main__" == __name__:
     config={"learning_rate": 0.001, 
             "epochs": args.epochs, 
             "batch_size": 64,
-            "data_path": "rwxyzgao/Img2GPS",
-            "load_path": None,
-            "save_path": f"../checkpoints/efficientnet_models/{args.exp}.pth",
-            "note": f"test_submit",}
+            "data_path": "rwxyzgao/IMG2GPS_ALL",
+            "save_path": f"../checkpoints/{args.exp}.pth",
+            "note": f"debug",}
 
     os.environ["WANDB_DIR"] = "/tmp"
     os.environ["WANDB_MODE"] = "online"
@@ -141,42 +116,18 @@ if "__main__" == __name__:
         print(images.size(), gps_coords.size())
         break
 
-    # model definition
-    # if args.model == "resnet":
-    #     model = CustomResNetModel()
-    # elif args.model == "efficientnet":
-    #     model = CustomEfficientNetModel()
-    model = CustomEfficientNetModel()
-    # model = ViT()
-    # utils.load_pretrained_weights(model.backbone, '', "teacher", 'vit_small', 8)
+    if args.model == "resnet":
+        model = ResNet()
+    elif args.model == "efficientnet":
+        model = EfficientNet()
 
-    # for param in model.backbone.parameters():
-    #     param.requires_grad = True
-    # for param in model.proj.parameters():
-    #     param.requires_grad = True
-
-    # for param in model.parameters():
-    #     param.requires_grad = True
+    for param in model.parameters():
+        param.requires_grad = True
 
     criterion = nn.MSELoss()
 
-    # lora_params = [p for n, p in model.backbone.named_parameters() if "lora_" in n and p.requires_grad]
-    # head_params = [p for p in model.proj.parameters() if p.requires_grad]
-
-    # optimizer = torch.optim.AdamW([
-    #     {"params": lora_params, "lr": 1e-3, "weight_decay": 0.01},
-    #     {"params": head_params, "lr": 1e-3, "weight_decay": 0.01},
-    # ])
-
-    # for n, p in model.named_parameters():
-    #     if p.requires_grad:
-    #         print("trainable:", n, p.shape)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
-
-    # try different optimizers
     scheduler = StepLR(optimizer, step_size=5, gamma=0.1)
-    # scheduler = CosineAnnealingLR(optimizer, T_max=cfg.epochs, eta_min=1e-6)
-    # scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.1, patience=3)
 
     # use gpu
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -195,9 +146,6 @@ if "__main__" == __name__:
     min_val_rmse = float('inf')
     for iter in range(cfg.epochs):
         epoch = start_epoch + iter
-        # if epoch >= 3:
-        #     for param in model.backbone.parameters():
-        #         param.requires_grad = True
 
         model.train()
         running_loss = 0.0
@@ -218,7 +166,7 @@ if "__main__" == __name__:
 
             running_loss += loss.item()
 
-        scheduler.step(val_loss)
+        scheduler.step()
         epoch_loss = running_loss / len(train_dataloader)
         print(f"Epoch [{epoch + 1}/{start_epoch+cfg.epochs}], Training Loss: {epoch_loss:.4f}")
         wandb.log({"Train Loss": epoch_loss, "epoch": epoch + 1})
@@ -249,7 +197,7 @@ if "__main__" == __name__:
                 # Compute geodesic distances between predictions and actuals
                 for pred, actual in zip(preds_denorm, actuals_denorm):
                     distance = geodesic((actual[0], actual[1]), (pred[0], pred[1])).meters
-                    val_mse += distance ** 2  # Squared distance
+                    val_mse += distance ** 2
 
                 # Baseline predictions
                 baseline_preds = np.array([lat_mean, lon_mean])
@@ -257,7 +205,7 @@ if "__main__" == __name__:
                 # Compute geodesic distances between baseline preds and actuals
                 for actual in actuals_denorm:
                     distance = geodesic((actual[0], actual[1]), (baseline_preds[0], baseline_preds[1])).meters
-                    baseline_mse += distance ** 2  # Squared distance
+                    baseline_mse += distance ** 2
 
         # Compute average losses
         val_mse /= total_samples

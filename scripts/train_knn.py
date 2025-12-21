@@ -1,29 +1,22 @@
 import os
 import numpy as np
 
-from datasets import load_dataset
-
 import torch
 import torch.nn as nn
-import torchvision.models as models
 import torchvision.transforms as transforms
-import torch.optim as optim
-from torch.utils.data import DataLoader, Dataset
-from transformers import AutoImageProcessor, AutoModelForImageClassification
+from torch.utils.data import DataLoader
 from huggingface_hub import login, PyTorchModelHubMixin
 from geopy.distance import geodesic
 from torch.optim.lr_scheduler import StepLR
-from PIL import Image
-import timm
+from datasets import load_dataset
 
 import wandb
 from omegaconf import OmegaConf
 import argparse
 import torch.nn.functional as F
-import matplotlib.pyplot as plt
 
-from model import CustomResNetModel, CustomEfficientNetModel, CustomEfficientNetKnnModel
-from dataset import GPSImageDataset, GPSImageDataset_Local
+from model import EfficientNet_KNN
+from dataset import GPSImageDataset
 from sklearn.neighbors import KNeighborsRegressor
 import random
 
@@ -44,10 +37,10 @@ def worker_init_fn(worker_id):
 
 
 transform = transforms.Compose([
-    transforms.RandomResizedCrop(224),  # Random crop and resize to 224x224
-    transforms.RandomHorizontalFlip(),  # Random horizontal flip
-    transforms.RandomRotation(degrees=15),  # Random rotation between -15 and 15 degrees
-    transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),  # Random color jitter
+    transforms.RandomResizedCrop(224),
+    transforms.RandomHorizontalFlip(),
+    transforms.RandomRotation(degrees=15),
+    transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406],
                          std=[0.229, 0.224, 0.225])
@@ -64,9 +57,9 @@ inference_transform = transforms.Compose([
 def denormalize(tensor, mean, std):
     mean = np.array(mean)
     std = np.array(std)
-    tensor = tensor.numpy().transpose((1, 2, 0))  # Convert from C x H x W to H x W x C
-    tensor = std * tensor + mean  # Denormalize
-    tensor = np.clip(tensor, 0, 1)  # Clip to keep pixel values between 0 and 1
+    tensor = tensor.numpy().transpose((1, 2, 0))
+    tensor = std * tensor + mean
+    tensor = np.clip(tensor, 0, 1)
     return tensor
 
 def haversine_distance(lat, lon, radius=6371000.0):
@@ -95,11 +88,6 @@ def cos_similarity_loss(feats, gps_coords, scale=100.0):
 
     dist_matrix = haversine_distance(lat, lon)
     target_sim = torch.exp(-dist_matrix / scale)
-
-    # plt.imshow(target_sim.cpu(), cmap='hot', interpolation='nearest')
-    # plt.colorbar()
-    # plt.title("Target Similarity Heatmap")
-    # plt.show()
 
     mask = ~torch.eye(B, dtype=torch.bool, device=feats.device)
 
@@ -151,10 +139,11 @@ def extract_all_embeddings(model, dataloader, val_dataloader, device):
     return all_feats, all_coords
 
 if "__main__" == __name__:
+    login()
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", "-e", type=int, default=15)
-    parser.add_argument("--model", "-m", type=str, default="knn")
+    parser.add_argument("--model", "-m", type=str, default="knn_eff")
     parser.add_argument("--exp", "-r", type=str, default="debug")
 
     args = parser.parse_args()
@@ -208,25 +197,15 @@ if "__main__" == __name__:
         print(images.size(), gps_coords.size())
         break
 
-    # model definition
-    if args.model == "resnet":
-        model = CustomResNetModel()
-    elif args.model == "efficientnet":
-        model = CustomEfficientNetModel()
-    elif args.model == "knn":
-        model = CustomEfficientNetKnnModel()
+    if args.model == "knn_eff":
+        model = EfficientNet_KNN()
 
-    for param in model.backbone.parameters():
-        param.requires_grad = True
-    for param in model.proj.parameters():
+    for param in model.parameters():
         param.requires_grad = True
 
     criterion = nn.MSELoss()
 
-    optimizer = torch.optim.Adam([
-        {"params": model.backbone.parameters(), "lr": 1e-3},
-        {"params": model.proj.parameters(), "lr": 1e-3},
-    ])
+    optimizer = torch.optim.Adam([{"params": model.parameters(), "lr": 1e-3}])
     scheduler = StepLR(optimizer, step_size=5, gamma=0.1)
 
     # use gpu
@@ -298,19 +277,7 @@ if "__main__" == __name__:
                 batch_size = gps_coords.size(0)
                 total_samples += batch_size
 
-                # Model predictions
                 outputs = model(images)
-                # loss = criterion(outputs, gps_coords)
-                # val_loss += loss.item()
-
-                # # Denormalize predictions and actual GPS coordinates
-                # preds_denorm = outputs.cpu().numpy() * np.array([lat_std, lon_std]) + np.array([lat_mean, lon_mean])
-                # actuals_denorm = gps_coords.cpu().numpy() * np.array([lat_std, lon_std]) + np.array([lat_mean, lon_mean])
-
-                # # Compute geodesic distances between predictions and actuals
-                # for pred, actual in zip(preds_denorm, actuals_denorm):
-                #     distance = geodesic((actual[0], actual[1]), (pred[0], pred[1])).meters
-                #     val_mse += distance ** 2  # Squared distance
 
         all_pred_feats, all_coords_val = extract_embeddings(model, val_dataloader, device)
         all_pred_coords = knn.predict(all_pred_feats)
@@ -318,7 +285,7 @@ if "__main__" == __name__:
         actuals_denorm = all_coords_val * np.array([lat_std, lon_std]) + np.array([lat_mean, lon_mean])
         for pred, actual in zip(preds_denorm, actuals_denorm):
             distance = geodesic((actual[0], actual[1]), (pred[0], pred[1])).meters
-            val_mse += distance ** 2  # Squared distance
+            val_mse += distance ** 2
 
         # Baseline predictions
         baseline_preds = np.array([lat_mean, lon_mean])
@@ -326,7 +293,7 @@ if "__main__" == __name__:
         # Compute geodesic distances between baseline preds and actuals
         for actual in actuals_denorm:
             distance = geodesic((actual[0], actual[1]), (baseline_preds[0], baseline_preds[1])).meters
-            baseline_mse += distance ** 2  # Squared distance
+            baseline_mse += distance ** 2
 
         # Compute average losses
         val_mse /= total_samples
@@ -336,17 +303,12 @@ if "__main__" == __name__:
         val_rmse = np.sqrt(val_mse)
         baseline_rmse = np.sqrt(baseline_mse)
 
-        # val_loss = val_loss / len(val_dataloader)
-        # print(f"Epoch [{epoch + 1}/{start_epoch+cfg.epochs}], Validation Loss: {val_loss:.4f}")
         print(f"Epoch [{epoch + 1}/{start_epoch+cfg.epochs}], Validation RMSE (meters): {val_rmse:.2f}, Baseline RMSE (meters): {baseline_rmse:.2f}")
-        # wandb.log({"Validation Loss": val_loss, 
-        #            "Validation RMSE": val_rmse,
-        #            "epoch": epoch + 1})
         wandb.log({"Validation RMSE": val_rmse, "epoch": epoch + 1})
 
         if val_rmse < min_val_rmse:
             min_val_rmse = val_rmse
-            # Save the best model
+
             all_pred_feats, all_coords_train = extract_all_embeddings(model, train_dataloader, val_dataloader, device)
             
             all_pred_feats_t = torch.from_numpy(all_pred_feats).contiguous()
