@@ -15,12 +15,11 @@ Both approaches achieve comparable performance. The retrieval-based method adopt
 
 - ##### Regression-based method overview
 
-<img src="assets/EfficientNet.png" style="zoom:12%;" />
+<img src="assets/EfficientNet.png"  />
 
 - ##### Retrieval-based method overview
 
-
-<img src="assets/knn_feature_shapping.png" style="zoom:12%;" /><img src="assets/knn_retrieval.png" style="zoom:12%;" />
+<img src="assets/knn_retrieval.png"  />
 
 ----
 
